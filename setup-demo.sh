@@ -12,9 +12,19 @@ cd "$root/keys"
 # endpoint identity and trust.p12 to each process.
 issuer=$(mktemp -d "$root/issuer.XXXXXXXX")
 trap 'rm -rf -- "$issuer"' EXIT
+cat > "$issuer/ca.cnf" <<'CONF'
+[req]
+distinguished_name=dn
+x509_extensions=ca
+[dn]
+[ca]
+basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+CONF
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
   -keyout "$issuer/ca.key" -out "$issuer/ca.crt" -days 365 -subj '/CN=UFT lab CA' \
-  -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' 2>/dev/null
+  -config "$issuer/ca.cnf"
 keytool -importcert -noprompt -alias uft-ca -file "$issuer/ca.crt" -keystore trust.p12 \
   -storetype PKCS12 -storepass:env UFT_PASSWORD
 for id in server alice bob; do
@@ -26,7 +36,7 @@ for id in server alice bob; do
     names="URI:urn:uft:user:$id"
   fi
   openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
-    -keyout "$issuer/$id.key" -out "$issuer/$id.csr" -subj "/CN=$id" 2>/dev/null
+    -keyout "$issuer/$id.key" -out "$issuer/$id.csr" -subj "/CN=$id"
   printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' \
     "extendedKeyUsage=$usage" "subjectAltName=$names" > "$issuer/extensions"
   openssl x509 -req -in "$issuer/$id.csr" -CA "$issuer/ca.crt" -CAkey "$issuer/ca.key" \

@@ -1,0 +1,18 @@
+[Unit]
+Description=UFT secure file transfer
+After=network.target
+
+[Service]
+User=uft
+Group=uft
+UMask=0077
+EnvironmentFile=/etc/uft/session.env
+ExecStart=/usr/bin/java -cp /opt/uft/build Server 127.0.0.1 8443 /etc/uft/server.p12 /etc/uft/trust.p12 /var/lib/uft/store
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ReadWritePaths=/var/lib/uft/store
+
+[Install]
+WantedBy=multi-user.target
